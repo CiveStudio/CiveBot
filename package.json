@@ -28,8 +28,10 @@
   },
   "homepage": "https://github.com/CiveStudio/CiveBot#readme",
   "dependencies": {
+    "adm-zip": "^0.6.1",
     "dotenv": "^18.0.10",
     "mammoth": "^1.13.0",
+    "node-id3": "^0.2.9",
     "pdf-parse": "^2.4.5",
     "pdfreader": "^3.0.8"
   }

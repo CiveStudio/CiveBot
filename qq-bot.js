@@ -225,14 +225,68 @@ if (!isGroup || isAtMe) {
 
                                 const musicMatch = text.match(/点歌\s*[:：]?\s*(.+)/);
                 if (musicMatch) {
-                    const songName = musicMatch[1].trim();
-                    console.log(`触发点歌: ${songName}`);
+                                        const songName = musicMatch[1].trim();
                     const sendMsg = (message) => ws.send(JSON.stringify({
                         action: isGroup ? 'send_group_msg' : 'send_private_msg',
                         params: isGroup
                             ? { group_id: data.group_id, message }
                             : { user_id: senderQQ, message }
                     }));
+
+                    // 💿 专辑模式：点歌 专辑 xxx
+                    const albumMatch = songName.match(/^专辑\s*[:：]?\s*(.+)/);
+                    if (albumMatch) {
+                        const albumName = albumMatch[1].trim();
+                        console.log(`💿 专辑点歌: ${albumName}`);
+                        const album = await music.searchAlbum(albumName);
+                        if (!album) {
+                            sendMsg([{ type: 'text', data: { text: `哼，专辑《${albumName}》没搜到，换个名字试试～` } }]);
+                            return;
+                        }
+                        sendMsg([{ type: 'music', data: {
+                            type: 'custom',
+                            url: `https://music.163.com/album?id=${album.id}`,
+                            audio: '',
+                            title: album.name,
+                            content: `歌手：${album.artist} | 共 ${album.size} 首`,
+                            image: album.picUrl
+                        } }]);
+                        const songs = await music.albumSongs(album.id);
+                        if (!songs.length) {
+                            sendMsg([{ type: 'text', data: { text: '专辑里没拿到歌……再试一次？' } }]);
+                            return;
+                        }
+                        const take = songs.slice(0, 15);
+                        sendMsg([{ type: 'text', data: { text: `💿 正在打包《${album.name}》共 ${take.length} 首（192k），请稍等…` } }]);
+                        const AdmZip = require('adm-zip');
+                        const zip = new AdmZip();
+                        let ok = 0;
+                        for (let idx = 0; idx < take.length; idx++) {
+                            const s = take[idx];
+                            const buf = await music.downloadTagged(s, album.name, 192);
+                            if (!buf) { console.log(`⚠️ 跳过: ${s.name}`); continue; }
+                            const trackNo = String(idx + 1).padStart(2, '0');
+                            const safeName = (s.name || 'track').replace(/[\\/:*?"<>|]/g, '_');
+                            zip.addFile(`${album.name}/${trackNo} ${safeName}.mp3`, buf);
+                            ok++;
+                            console.log(`💿 已打包 ${ok}/${take.length}: ${s.name}`);
+                        }
+                        if (ok === 0) {
+                            sendMsg([{ type: 'text', data: { text: '呜……一首都没拿到，检查下网络（别开梯子）' } }]);
+                            return;
+                        }
+                        const cacheDir = path.join(__dirname, 'public', 'cache_music');
+                        fs.mkdirSync(cacheDir, { recursive: true });
+                        const zipFile = `${Date.now()}.zip`;
+                        fs.writeFileSync(path.join(cacheDir, zipFile), zip.toBuffer());
+                        const safeAlbum = album.name.replace(/[\\/:*?"<>|]/g, '_');
+                        const safeArtist = String(album.artist || '').replace(/[\\/:*?"<>|]/g, '_');
+                        sendMsg([{ type: 'file', data: { file: `http://127.0.0.1:3000/cache_music/${zipFile}`, name: `《${safeAlbum}》-${safeArtist}.zip` } }]);
+                        sendMsg([{ type: 'text', data: { text: `✅ 《${album.name}》打包完成，${ok} 首，标签/封面/歌词都写进去啦～` } }]);
+                        return;
+                    }
+
+                    console.log(`触发点歌: ${songName}`);
 
                     const songInfo = await music.searchNeteaseMusic(songName);
                                         if (songInfo) {
@@ -243,37 +297,46 @@ if (!isGroup || isAtMe) {
                             sendMsg([{ type: 'text', data: { text: `哼，点歌源好像出问题了……等一会儿再来点歌好不好～` } }]);
                             return;
                         }
-                        // 只发卡片，不发文字
+                                                // 先发文本预告（文本渲染最快，永远排第一）
+                        sendMsg([{ type: 'text', data: { text: `🎵 找到《${songInfo.name}》- ${songInfo.artist}，完整版马上到～` } }]);
+                        // 再发卡片
                         sendMsg([{ type: 'music', data: {
-                            type: 'custom',
+                            type: '163',
+                            id: String(songInfo.id),
                             url: `https://music.163.com/song?id=${songInfo.id}`,
                             audio: playUrl || `https://music.163.com/song/media/outer/url?id=${songInfo.id}.mp3`,
                             title: songInfo.name,
                             content: `歌手：${songInfo.artist}`,
                             image: songInfo.cover
                         } }]);
+                                                // 等卡片先渲染，再发文件（QQ 客户端卡片加载慢）
+                        await new Promise(r => setTimeout(r, 4000));
                         // 卡片后追加完整音频：下载到public让NapCat走本地HTTP取，绕过文件系统边界
                         if (playUrl) {
-                            console.log('🎵 下载完整音频到本地...');
-                            try {
-                                const audioRes = await fetch(playUrl, { signal: AbortSignal.timeout(60000) });
-                                if (!audioRes.ok) throw new Error(`HTTP ${audioRes.status}`);
-                                const buf = Buffer.from(await audioRes.arrayBuffer());
-                                if (buf.length < 100 * 1024) throw new Error(`文件过小(${Math.round(buf.length/1024)}KB)`);
-                                const cacheDir = path.join(__dirname, 'public', 'cache_music');
-                                fs.mkdirSync(cacheDir, { recursive: true });
-                                for (const f of fs.readdirSync(cacheDir)) {
-                                    const fp = path.join(cacheDir, f);
-                                    if (Date.now() - fs.statSync(fp).mtimeMs > 600000) { try { fs.unlinkSync(fp); } catch (e) {} }
-                                }
-                                const fileName = `${Date.now()}.mp3`;
-                                fs.writeFileSync(path.join(cacheDir, fileName), buf);
-                                console.log(`🎵 下载完成 ${Math.round(buf.length / 1048576 * 10) / 10}MB，经本地HTTP交给NapCat...`);
-                                sendMsg([{ type: 'file', data: { file: `http://127.0.0.1:3000/cache_music/${fileName}`, name: `《${songInfo.name}》-${songInfo.artist}.mp3` } }]);
-                            } catch (e) {
-                                console.log('🎵 本地下载失败，降级为远程直链:', e.message);
-                                sendMsg([{ type: 'file', data: { file: playUrl, name: `《${songInfo.name}》-${songInfo.artist}.mp3` } }]);
+                            console.log('🎵 下载完整音频到本地（带 ID3 标签）...');
+                            const cacheDir = path.join(__dirname, 'public', 'cache_music');
+                            fs.mkdirSync(cacheDir, { recursive: true });
+                            for (const f of fs.readdirSync(cacheDir)) {
+                                const fp = path.join(cacheDir, f);
+                                if (Date.now() - fs.statSync(fp).mtimeMs > 600000) { try { fs.unlinkSync(fp); } catch (e) {} }
                             }
+                            let buf = await music.downloadTagged(songInfo, '', 320);
+                            if (!buf) {
+                                // 降级：拿不到标签就原样下载
+                                try {
+                                    const audioRes = await fetch(playUrl, { signal: AbortSignal.timeout(60000) });
+                                    if (!audioRes.ok) throw new Error(`HTTP ${audioRes.status}`);
+                                    buf = Buffer.from(await audioRes.arrayBuffer());
+                                } catch (e) {
+                                    console.log('🎵 本地下载失败，降级为远程直链:', e.message);
+                                    sendMsg([{ type: 'file', data: { file: playUrl, name: `《${songInfo.name}》-${songInfo.artist}.mp3` } }]);
+                                    return;
+                                }
+                            }
+                            const fileName = `${Date.now()}.mp3`;
+                            fs.writeFileSync(path.join(cacheDir, fileName), buf);
+                            console.log(`🎵 下载完成 ${Math.round(buf.length / 1048576 * 10) / 10}MB（已注入标签），经本地HTTP交给NapCat...`);
+                            sendMsg([{ type: 'file', data: { file: `http://127.0.0.1:3000/cache_music/${fileName}`, name: `《${songInfo.name}》-${songInfo.artist}.mp3` } }]);
                         }
                     } else {
                         console.log('🎵 点歌源不可用，回复网络提示');

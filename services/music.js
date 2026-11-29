@@ -1,9 +1,9 @@
-// 🎵 点歌台：GD音乐台多源搜索 + 歌词 + 播放直链，网易云直连降级
+// 🎵 点歌台：Meting 本地源搜索 + 歌词 + 播放直链，网易云直连降级
 
-// 🎵 点歌搜索：GD音乐台多源优先，被拦/挂了自动降级网易云直连
+// 🎵 点歌搜索：Meting 本地源优先，被拦/挂了自动降级网易云直连
 async function searchNeteaseMusic(keyword) {
     let searchKeyword = keyword.replace(/的/g, ' ').trim();
-    // ① GD音乐台：多源轮询
+    // ① Meting 本地源：多源轮询
     for (const src of ['netease', 'tencent', 'kuwo', 'migu']) {
         try {
             console.log(`🎵 
@@ -13,8 +13,8 @@ async function searchNeteaseMusic(keyword) {
                 headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36' }
             });
             const list = await res.json();
-            if (!Array.isArray(list)) { console.log('GD被拦截，切换网易云直连'); break; }
-            if (list.length === 0) { console.log(`GD[${src}]没搜到，换下一个源`); continue; }
+            if (!Array.isArray(list)) { console.log('Meting 被拦截，切换网易云直连'); break; }
+            if (list.length === 0) { console.log(`Meting[${src}]没搜到，换下一个源`); continue; }
             const s = list[0];
             let cover = '';
             try {
@@ -26,7 +26,7 @@ async function searchNeteaseMusic(keyword) {
             console.log(`🎵 搜到了: ${s.name} - ${artist}`);
             return { id: s.id, name: s.name, artist, cover, source: s.source || src, urlId: s.url_id || s.id, lyricId: s.lyric_id || s.id };
         } catch (e) {
-            console.log(`GD[${src}]不可用:`, e.message);
+            console.log(`Meting[${src}]不可用:`, e.message);
             break;
         }
     }
@@ -59,7 +59,7 @@ async function searchNeteaseMusic(keyword) {
     return null;
 }
 
-// 🎼 真实歌词搜索：GD多源优先，网易云兜底
+// 🎼 真实歌词搜索：本地多源优先，网易云直连
 async function fetchNeteaseLyric(keyword) {
     try {
         const song = await searchNeteaseMusic(keyword);
@@ -99,7 +99,7 @@ async function fetchNeteaseLyric(keyword) {
     }
 }
 
-// 🎧 播放直链获取（GD 单源，失败返回空）
+// 🎧 播放直链获取（Meting 单源，失败返回空）
 async function gdGetPlayUrl(songInfo) {
     try {
         const res = await fetch(`http://127.0.0.1:5200/api.php?types=url&source=${songInfo.source}&id=${songInfo.urlId}&br=320`, {
@@ -114,4 +114,67 @@ async function gdGetPlayUrl(songInfo) {
     }
 }
 
-module.exports = { searchNeteaseMusic, fetchNeteaseLyric, gdGetPlayUrl };
+// 💿 专辑搜索
+async function searchAlbum(name) {
+    try {
+        const res = await fetch(`http://127.0.0.1:5200/api.php?types=album-search&name=${encodeURIComponent(name)}&count=5`, { signal: AbortSignal.timeout(10000) });
+        const list = await res.json();
+        if (!Array.isArray(list) || !list.length) return null;
+        const a = list[0];
+        const artists = (a.artists || []).map(x => x.name || x).join('/');
+        return { id: a.id, name: a.name, artist: artists, picUrl: a.picUrl || '', size: a.size || 0 };
+    } catch (e) { console.log('专辑搜索失败:', e.message); return null; }
+}
+
+// 💿 专辑内歌曲列表
+async function albumSongs(albumId) {
+    try {
+        const res = await fetch(`http://127.0.0.1:5200/api.php?types=album-songs&source=netease&id=${albumId}`, { signal: AbortSignal.timeout(20000) });
+        const list = await res.json();
+        return Array.isArray(list) ? list : [];
+    } catch (e) { console.log('专辑歌曲获取失败:', e.message); return []; }
+}
+
+// 🏷️ 下载 mp3 + 写 ID3 标签（标题/歌手/专辑/封面/歌词）
+async function downloadTagged(song, albumName, br = 192) {
+    const NodeID3 = require('node-id3');
+    try {
+        const uRes = await fetch(`http://127.0.0.1:5200/api.php?types=url&source=netease&id=${song.url_id || song.id}&br=${br}`, { signal: AbortSignal.timeout(15000) });
+        const uJson = await uRes.json();
+        if (!uJson || !uJson.url) return null;
+        const aRes = await fetch(uJson.url, { signal: AbortSignal.timeout(90000) });
+        if (!aRes.ok) return null;
+        const audio = Buffer.from(await aRes.arrayBuffer());
+        if (audio.length < 100 * 1024) return null;
+
+                let cover = null;
+        try {
+            // 单曲：songInfo 自带 cover URL；专辑歌曲：用 pic_id 换封面
+            let coverUrl = song.cover || '';
+            if (!coverUrl && song.pic_id) {
+                const pRes = await fetch(`http://127.0.0.1:5200/api.php?types=pic&source=netease&id=${song.pic_id}&size=500`, { signal: AbortSignal.timeout(10000) });
+                const pJson = await pRes.json();
+                if (pJson && pJson.url) coverUrl = pJson.url;
+            }
+            if (coverUrl) {
+                const buf = Buffer.from(await (await fetch(coverUrl, { signal: AbortSignal.timeout(10000) })).arrayBuffer());
+                cover = { mime: 'image/jpeg', type: 3, description: 'cover', imageBuffer: buf };
+            }
+        } catch (e) {}
+
+        let lyric = '';
+        try {
+            const lRes = await fetch(`http://127.0.0.1:5200/api.php?types=lyric&source=netease&id=${song.lyric_id || song.id}`, { signal: AbortSignal.timeout(10000) });
+            const lJson = await lRes.json();
+            lyric = (lJson && lJson.lyric) || '';
+        } catch (e) {}
+
+        const artist = Array.isArray(song.artist) ? song.artist.join('/') : (song.artist || '');
+        const tags = { title: song.name || '', artist, album: albumName || '' };
+        if (cover) tags.image = cover;
+        if (lyric) tags.unsynchronisedLyrics = { language: 'chi', text: lyric };
+        return NodeID3.write(tags, audio);
+    } catch (e) { console.log('下载/打标签失败:', e.message); return null; }
+}
+
+module.exports = { searchNeteaseMusic, fetchNeteaseLyric, gdGetPlayUrl, searchAlbum, albumSongs, downloadTagged };
