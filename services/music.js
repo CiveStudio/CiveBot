@@ -6,8 +6,9 @@ async function searchNeteaseMusic(keyword) {
     // ① GD音乐台：多源轮询
     for (const src of ['netease', 'tencent', 'kuwo', 'migu']) {
         try {
-            console.log(`🎵 GD音乐台[${src}]搜索: ${searchKeyword}`);
-            const res = await fetch(`https://music-api.gdstudio.xyz/api.php?types=search&source=${src}&name=${encodeURIComponent(searchKeyword)}&count=3&pages=1`, {
+            console.log(`🎵 
+            Meting[${src}]搜索: ${searchKeyword}`);
+            const res = await fetch(`http://127.0.0.1:5200/api.php?types=search&source=${src}&name=${encodeURIComponent(searchKeyword)}&count=3&pages=1`, {
                 signal: AbortSignal.timeout(8000),
                 headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36' }
             });
@@ -17,7 +18,7 @@ async function searchNeteaseMusic(keyword) {
             const s = list[0];
             let cover = '';
             try {
-                const pRes = await fetch(`https://music-api.gdstudio.xyz/api.php?types=pic&source=${s.source || src}&id=${s.pic_id}&size=300`, { signal: AbortSignal.timeout(8000) });
+                const pRes = await fetch(`http://127.0.0.1:5200/api.php?types=pic&source=${s.source || src}&id=${s.pic_id}&size=300`, { signal: AbortSignal.timeout(8000) });
                 const pJson = await pRes.json();
                 cover = (pJson && pJson.url) || '';
             } catch (e) {}
@@ -66,7 +67,7 @@ async function fetchNeteaseLyric(keyword) {
         console.log(`🎼 曲库找到《${song.name}》- ${song.artist}，正在取歌词...`);
         let lrc = '';
         try {
-            const res = await fetch(`https://music-api.gdstudio.xyz/api.php?types=lyric&source=${song.source}&id=${song.lyricId}`, {
+            const res = await fetch(`http://127.0.0.1:5200/api.php?types=lyric&source=${song.source}&id=${song.lyricId}`, {
                 signal: AbortSignal.timeout(8000),
                 headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36' }
             });
@@ -98,10 +99,10 @@ async function fetchNeteaseLyric(keyword) {
     }
 }
 
-// 🎧 播放直链获取
+// 🎧 播放直链获取（GD 单源，失败返回空）
 async function gdGetPlayUrl(songInfo) {
     try {
-        const res = await fetch(`https://music-api.gdstudio.xyz/api.php?types=url&source=${songInfo.source}&id=${songInfo.urlId}&br=320`, {
+        const res = await fetch(`http://127.0.0.1:5200/api.php?types=url&source=${songInfo.source}&id=${songInfo.urlId}&br=320`, {
             signal: AbortSignal.timeout(8000),
             headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36' }
         });

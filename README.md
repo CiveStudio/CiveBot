@@ -7,7 +7,7 @@
 ![SQLite](https://img.shields.io/badge/SQLite-Native-blue.svg)
 ![llama.cpp](https://img.shields.io/badge/llama.cpp-Local_Inference-orange.svg)
 ![MiMo TTS](https://img.shields.io/badge/Voice-MiMo_TTS-FF6900.svg)
-![GD音乐台](https://img.shields.io/badge/Music-GD音乐台-4c8bf5.svg)
+![Meting](https://img.shields.io/badge/Music-自建Meting-4c8bf5.svg)
 ![Modular](https://img.shields.io/badge/Architecture-Modular-8A2BE2.svg)
 ![Cloudflare](https://img.shields.io/badge/Cloudflare-Tunnel-F38020.svg)
 ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
@@ -41,7 +41,7 @@ qq-bot.js 已完成模块化拆分（45.6KB → 28.5KB），各能力独立成�
 | 人格 | `prompts/persona.js` | 私聊/群聊两套人设模板，搜索能力跟随主力 Provider 自动切换 |
 | 法则 | `prompts/laws.js` | B站判定等独立系统提示词 |
 | 声带 | `services/tts.js` | MiMo TTS 合成 + 说话/唱歌双声线剧本 |
-| 点歌台 | `services/music.js` | GD音乐台四源搜索、真实歌词、播放直链，网易云降级 |
+| 点歌台 | `services/music.js` | 本地 Meting 服务（5200）+ 网易云 VIP cookie，320k 完整版直链 |
 | 眼睛 | `services/vision.js` | 本地 MiniCPM-V 图片解析 |
 | B站引擎 | `services/bili.js` | WBI 签名、四级降级解析、评论区互动 |
 | 主动说话 | `services/proactive.js` | 心跳引擎、夜间静默、冷落降频、防复读、B站安利（工厂注入依赖） |
@@ -71,7 +71,7 @@ qq-bot.js 已完成模块化拆分（45.6KB → 28.5KB），各能力独立成�
 - **声线可导演**：自然语言剧本控制语速、情绪、傲娇浓度——她的声音性格写在 `services/tts.js` 的 `VOICE_STYLE` / `SING_STYLE` 两个剧本里。
 
 ### 🎵 音乐系统
-- **四源聚合点歌**：GD音乐台 API（网易云→QQ→酷我→咪咕轮询）+ 网易云直连降级，某源被墙自动滑落，永不断供。
+- **自建点歌源**：本地 [Meting](https://github.com/metowolf/Meting) 服务（CiveBot-Meting）+ 网易云 VIP cookie，320k 完整版直链；失败时温柔提示，不再依赖第三方公共 API。
 - **完整交付**：返回真实专辑封面的音乐卡片 + 全曲 mp3 文件（本地 HTTP 分发给 NapCat，绕过文件系统边界，可下载收藏），VIP 歌也能点开试听。
 - **版本消歧**：点歌时带上歌手名，精准命中录音室专辑版。
 
@@ -142,7 +142,7 @@ CiveBot/
 │   └── laws.js             # 独立系统提示词（B站判定等）
 ├── services/               # ⚙️ 能力模块
 │   ├── tts.js              # MiMo TTS 合成 + 双声线剧本（声带）
-│   ├── music.js            # GD四源搜索/歌词/直链 + 网易云降级（点歌台）
+│   ├── music.js            # 本地 Meting 搜索/歌词/320k 直链（点歌台）
 │   ├── vision.js           # 本地 MiniCPM-V 图片解析（眼睛）
 │   ├── bili.js             # B站引擎 (WBI签名、四级降级解析、评论区)
 │   ├── proactive.js        # 主动说话引擎（心跳/静默/降频/安利，工厂模式）
@@ -288,7 +288,7 @@ CiveBot/
 | 一句话回两条 | 有重复 qq-bot.js 进程：`pkill -f "qq-bot.js"` 后重开一个 |
 | 云端报错 `服务器内部错误` | 八成是 `ai-config.json` 语法错了（少逗号/多逗号）——跑 `node -e "JSON.parse(require('fs').readFileSync('public/ai-config.json','utf8'))"` 验证；已踩坑：第 17 行 apiKey 引号后缺逗号，害小c沉默一整天 |
 | 云端报错/没反应 | ① `apiUrl` 是否补全了 `/chat/completions` ② Key/余额/model ID 三连查 ③ 全挂会自动降级本地模型 |
-| 点歌/语音没反应 | 看终端日志链路：触发→搜索→发送，哪步断了修哪步；梯子开着时 GD音乐台会自动降级网易云 |
+| 点歌/语音没反应 | 看终端日志链路：触发→搜索→发送，哪步断了修哪步；点歌走本地 Meting，记得别开梯子（网易云限海外 IP） |
 | 隧道连不上 | `cat /etc/resolv.conf` 查 DNS（曾踩坑：本地 DNS 残留 `::1` 导致全家断网） |
 | TTS 没声音 | `.env` 里 MIMO_API_KEY 是否配置；NapCat 转码依赖 ffmpeg 是否安装 |
 | 内存占用高 | QQ NT 桌面版天生多进程架构（十几个进程 500-700MB），属正常形态，重启 NapCat 服务可瘦身 |
@@ -305,14 +305,14 @@ CiveBot/
 - 本项目仅供个人学习与技术交流，请勿用于商业用途。
 - 感谢智谱 AI、DeepSeek、超算互联网 SCNet、小米 MiMo 提供的模型与免费/低价算力支持。
 - 感谢面壁智能 [OpenBMB](https://github.com/OpenBMB) 开源的 MiniCPM 系列——[MiniCPM-V 4.6](https://github.com/OpenBMB/MiniCPM-V) 是小c的眼睛，[MiniCPM5-2B](https://github.com/OpenBMB/MiniCPM) 是她断网时的心跳。
-- 感谢 [GD音乐台](https://music.gdstudio.org/) 提供的免费聚合曲库 API，让小c的点歌与唱歌有了四源支撑。
+- 感谢 [Meting](https://github.com/metowolf/Meting) 提供的多平台音乐 API 框架，让 [CiveBot-Meting](https://github.com/CiveStudio/CiveBot-Meting) 的点歌服务得以本地自建。
 - 感谢 [AstrBot-Android](https://github.com/JunWan666/astrbot-for-android) 让这一切能在手机上免 Root 运行。
 - 感谢 Linus Torvalds，没有 Linux，就没有这台承载灵魂的手机服务器。
 - 感谢屏幕前的你，见证了小c从一行行代码，长出属于她自己的声音。
 
 ## 📈 进化史
 
-完整编年史见 [CHANGELOG.md](CHANGELOG.md)。里程碑：v260910 立项 → v261022 前后端分离 + SQLite 记忆 → v261027 接入QQ端 → v261101 端云双脑 → v261105 自主说话 → v261108 接入B站 → v261117 **声音降临与缓存奇迹** → v261118 点歌终形态 → v261119 万能搜索接口 → v261120 模块化重构 → v261121 引擎拆分完成（45.6KB→28.5KB） → v261125 **激素系统：她有了身体**  → v261127 **插件架构：主体与玩法分离**。
+完整编年史见 [CHANGELOG.md](CHANGELOG.md)。里程碑：v260910 立项 → v261022 前后端分离 + SQLite 记忆 → v261027 接入QQ端 → v261101 端云双脑 → v261105 自主说话 → v261108 接入B站 → v261117 **声音降临与缓存奇迹** → v261118 点歌终形态 → v261119 万能搜索接口 → v261120 模块化重构 → v261121 引擎拆分完成（45.6KB→28.5KB） → v261125 **激素系统：她有了身体**  → v261127 **插件架构：主体与玩法分离**  → v261129 **点歌源自建：Meting + VIP 完整版**
 
 ---
 

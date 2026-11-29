@@ -237,7 +237,12 @@ if (!isGroup || isAtMe) {
                     const songInfo = await music.searchNeteaseMusic(songName);
                                         if (songInfo) {
                         console.log('🎵 发送点歌结果...');
-                        let playUrl = await music.gdGetPlayUrl(songInfo);
+                                                let playUrl = await music.gdGetPlayUrl(songInfo);
+                        if (!playUrl) {
+                            console.log('🎵 直链失效，回复网络提示');
+                            sendMsg([{ type: 'text', data: { text: `哼，点歌源好像出问题了……等一会儿再来点歌好不好～` } }]);
+                            return;
+                        }
                         // 只发卡片，不发文字
                         sendMsg([{ type: 'music', data: {
                             type: 'custom',
@@ -271,9 +276,9 @@ if (!isGroup || isAtMe) {
                             }
                         }
                     } else {
-                        console.log('🎵 没搜到，回复提示');
+                        console.log('🎵 点歌源不可用，回复网络提示');
                         sendMsg([{ type: 'text', data: { text:
-                            `哼，《${songName}》？本小姐翻遍曲库都没找到，你是不是打错名字了。`
+                            `哼，点歌源好像出问题了……等一会儿再来点歌好不好～`
                         } }]);
                     }
                     return;

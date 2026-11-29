@@ -1,5 +1,14 @@
 # 🦔 CiveBot (小c) 编年史与更新日志
 
+## [v261129] - 2026-11-29
+### 🎵 点歌源自主化：从租 API 到自建服务
+- **GD音乐台退休**：第三方公共 API 反复 503、被 Cloudflare 拦截、VIP 歌只给 30 秒试听——点歌链路正式迁移到自建服务。
+- **本地 Meting 服务**：新建 `CiveBot-Meting` 仓库，基于 Meting Node.js 框架部署在 5200 端口，搜索/歌词/直链/封面全部本地化。
+- **VIP 完整版**：配置网易云 `MUSIC_U` cookie 后，320k 完整版直链（实测 469KB 试听 → 11.37MB 完整版），点歌从「听个前奏」变成「高保真整首」。
+- **速度与稳定**：本机 127.0.0.1 回环，无外网绕行，秒出结果；GD 的死活再也影响不到点歌。
+- **安全**：cookie 存本地 `.cookie`（.gitignore 保护），[CiveStudio/CiveBot-Meting](https://github.com/CiveStudio/CiveBot-Meting) 仓库只含部署文档，零密钥泄露。
+- **失败兜底**：点歌源全挂时，小c 回一句「点歌源好像出问题了……等一会儿再来点歌好不好～」，不再卡死。
+
 ## [v261127] - 2026-11-27
 ### 🔌 插件架构：主体与扩展分离
 - **插件加载器**：`services/plugin-loader.js` 扫描 `PLUGINS_DIR`（默认 `~/CiveBot-Extensions/tools`），启动时自动注册实现 `{ name, match, handle }` 的插件——以后加玩法只往扩展仓库丢文件，主仓库一行不动。
