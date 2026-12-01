@@ -28,7 +28,7 @@ module.exports = function createHormones(db) {
         const hour = new Date().getHours();
         const night = hour >= 23 || hour < 7;
         const morning = hour >= 7 && hour < 9;
-        h.fullness = clamp(h.fullness - (night ? 1.2 : 0.8));
+        h.fullness = clamp(h.fullness - (night ? 0.25 : 0.15));
         h.sleepiness = clamp(h.sleepiness + (night ? 2.5 : (morning ? -6 : 0.6)));
         h.boredom = clamp(h.boredom + 1.2);
         for (const k of ['dopamine', 'serotonin', 'cortisol']) {
@@ -50,14 +50,14 @@ module.exports = function createHormones(db) {
             h.cortisol = clamp(h.cortisol + 15); h.serotonin = clamp(h.serotonin - 8);
         }
         if (/晚安|睡了|睡觉/.test(t)) h.sleepiness = clamp(h.sleepiness + 15);
-        if (/吃|饭|奶茶|零食|饿/.test(t)) h.fullness = clamp(h.fullness + 8);
+        if (/吃|饭|奶茶|零食|饿/.test(t)) h.fullness = clamp(h.fullness + 25);
         save();
     }
 
     function describe() {
         if (!h) load();
         const s = [];
-        if (h.fullness < 25) s.push('很饿'); else if (h.fullness < 45) s.push('有点饿');
+        if (h.fullness < 12) s.push('饿得慌'); else if (h.fullness < 25) s.push('有点饿');
         else if (h.fullness > 85) s.push('饱饱的');
         if (h.sleepiness > 75) s.push('很困'); else if (h.sleepiness > 50) s.push('有点困');
         else if (h.sleepiness < 15) s.push('精神');
@@ -76,7 +76,7 @@ module.exports = function createHormones(db) {
     function guidance() {
         if (!h) load();
         const g = [];
-        if (h.fullness < 25) g.push('你饿得不行，说话没力气，可以顺口提想吃东西');
+        if (h.fullness < 12) g.push('你饿得不行，说话没力气，可以顺口提想吃东西');
         if (h.sleepiness > 75) g.push('你困得睁不开眼，回复要短，可能说着说着就睡着');
         else if (h.sleepiness > 50) g.push('你有点犯困，说话懒洋洋的');
         if (h.boredom > 75) g.push('你无聊到快长毛，会更黏人，主动找话聊');
