@@ -3,7 +3,7 @@
 ## [v261201] - 2026-12-01
 ### 🧹 激素系统下线：从「身体」回归「心情」
 - **激素系统移除**：饱腹/困倦/无聊/多巴胺/血清素/皮质醇六项指标正式下线——饱腹度参数失衡导致她长期处于「饿」的状态，体验不佳。
-- **代码归档**：`services/hormones.js` 移至 [CiveBot-Extensions](https://github.com/CiveStudio/CiveBot-Extensions) 的 `tools/hormones.js` 归档，以后想复活随时接回。
+- **代码归档**：`services/hormones.js` 移至 [CiveBot-Extensions](https://github.com/CiveStudio/CiveBot-Extensions) 的 `tools/hormones.js` 归档。
 - **说话方式约束**：persona 增加「正常说话、不滥用省略号断句」的规则，并清理了最近聊天历史里激素时期的省略号风格消息。
 - **点歌服务文档**：README 相关仓库表补充 [CiveBot-Meting](https://github.com/CiveStudio/CiveBot-Meting) 本地点歌服务入口。
 
