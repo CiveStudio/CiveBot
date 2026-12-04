@@ -241,20 +241,23 @@ if (!isGroup || isAtMe) {
                             sendMsg([{ type: 'text', data: { text: `哼，专辑《${albumName}》没搜到，换个名字试试～` } }]);
                             return;
                         }
+                        
+                                                const songs = await music.albumSongs(album.id);
+                        if (!songs.length) {
+                            sendMsg([{ type: 'text', data: { text: '专辑里没拿到歌……再试一次？' } }]);
+                            return;
+                        }
+                        const firstSongId = songs[0] && songs[0].id ? songs[0].id : album.id;
                         sendMsg([{ type: 'music', data: {
-                            type: 'custom',
+                            type: '163',
+                            id: String(firstSongId),
                             url: `https://music.163.com/album?id=${album.id}`,
                             audio: '',
                             title: album.name,
                             content: `歌手：${album.artist} | 共 ${album.size} 首`,
                             image: album.picUrl
                         } }]);
-                        const songs = await music.albumSongs(album.id);
-                        if (!songs.length) {
-                            sendMsg([{ type: 'text', data: { text: '专辑里没拿到歌……再试一次？' } }]);
-                            return;
-                        }
-                        const take = songs.slice(0, 15);
+                        const take = songs;
                         sendMsg([{ type: 'text', data: { text: `💿 正在打包《${album.name}》共 ${take.length} 首（192k），请稍等…` } }]);
                         const AdmZip = require('adm-zip');
                         const zip = new AdmZip();
@@ -281,6 +284,10 @@ if (!isGroup || isAtMe) {
                         const safeArtist = String(album.artist || '').replace(/[\\/:*?"<>|]/g, '_');
                         sendMsg([{ type: 'file', data: { file: `http://127.0.0.1:3000/cache_music/${zipFile}`, name: `《${safeAlbum}》-${safeArtist}.zip` } }]);
                         sendMsg([{ type: 'text', data: { text: `✅ 《${album.name}》打包完成，${ok} 首，标签/封面/歌词都写进去啦～` } }]);
+                        // 🧹 给 NapCat 取完文件的时间，然后自动删除压缩包
+                        setTimeout(() => {
+                            try { fs.unlinkSync(path.join(cacheDir, zipFile)); console.log('🧹 已清理专辑压缩包:', zipFile); } catch (e) {}
+                        }, 60000);
                         return;
                     }
 
@@ -637,5 +644,15 @@ reply = reply.replace(/\n+/g, ' ').replace(/\s+/g, ' ').trim();
     ws.onclose = () => { clearTimeout(reconnectTimer); reconnectTimer = setTimeout(connect, 5000); };
 }
 
+// 🧹 启动清理缓存音乐
+try {
+    const cdir = path.join(__dirname, 'public', 'cache_music');
+    if (fs.existsSync(cdir)) {
+        for (const f of fs.readdirSync(cdir)) {
+            fs.unlinkSync(path.join(cdir, f));
+        }
+        console.log('🧹 启动清理：已清空 cache_music');
+    }
+} catch (e) {}
 restoreHistory();
 connect();
