@@ -112,7 +112,7 @@ module.exports = function createProactive({ db, bili, callV1, persona, laws, cha
 
         // 偶尔让她"刷"到一个 B 站视频，作为话头（带链接，告别"链接没存住"）
         let video = null;
-        if (Math.random() < 0.2) {
+        if (Math.random() < 0.05) {
             try {
                 const v = await bili.pickFeed();
                 if (v) {

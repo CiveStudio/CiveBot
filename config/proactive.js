@@ -18,7 +18,7 @@ module.exports = {
     nightEnd: '08:00',
     // 🛰️ B站安利
     biliShare: true,        // 她"刷到好东西来安利你"总开关
-    biliShareChance: 0.5,  // 每次到点，多大概率走安利流程
+    biliShareChance: 0.1,  // 每次到点，多大概率走安利流程（10%，其余走日常闲聊）
     biliShareCap: 5,        // 每天最多真安利几条（PASS 不占额度）
     shareMaxLen: 45,        // 安利语长度
     biliReport: true,       // 观看上报（喂她的推荐流）

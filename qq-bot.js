@@ -557,24 +557,33 @@ if (reply.includes('[TOOL:SYS_INFO]')) {
     }
 }
 
-// 🌟 优先级3：拦截重写日记指令
+// 🌟 拦截日记指令（仅当明确要求时才执行，防止模型乱输出标签误触发）
+const wantsDiary = /写日记|日记|发动态|记录一下|记下来/.test(text || '');
 if (reply.includes('[TOOL:REWRITE_DIARY]')) {
-    console.log('⚡ [Agent执行] 拦截到重写日记指令，正在呼叫 server.js 覆盖并重新生成...');
     reply = reply.replace('[TOOL:REWRITE_DIARY]', '').trim();
-    fetch('http://127.0.0.1:3000/api/journal/write?force=true', { method: 'POST' })
-        .then(r => console.log('✅ 重写日记任务已提交后台'))
-        .catch(e => console.error('❌ 触发重写日记失败:', e.message));
+    if (wantsDiary) {
+        console.log('⚡ [Agent执行] 重写日记（爸爸明确要求）');
+        fetch('http://127.0.0.1:3000/api/journal/write?force=true', { method: 'POST' })
+            .then(r => console.log('✅ 重写日记任务已提交后台'))
+            .catch(e => console.error('❌ 触发重写日记失败:', e.message));
+    } else {
+        console.log('🛡️ 忽略误触发的重写日记标签');
+    }
 }
-
-// 拦截普通写日记指令
 if (reply.includes('[TOOL:WRITE_DIARY]')) {
-    console.log('⚡ [Agent执行] 拦截到写日记指令，正在呼叫 server.js...');
     reply = reply.replace('[TOOL:WRITE_DIARY]', '').trim();
-    fetch('http://127.0.0.1:3000/api/journal/write', { method: 'POST' })
-        .then(r => console.log('✅ 日记生成任务已提交后台'))
-        .catch(e => console.error('❌ 触发日记生成失败:', e.message));
+    if (wantsDiary) {
+        console.log('⚡ [Agent执行] 写日记（爸爸明确要求）');
+        fetch('http://127.0.0.1:3000/api/journal/write', { method: 'POST' })
+            .then(r => console.log('✅ 日记生成任务已提交后台'))
+            .catch(e => console.error('❌ 触发日记生成失败:', e.message));
+    } else {
+        console.log('🛡️ 忽略误触发的写日记标签');
+    }
 }
 
+// 🧽 清洗模型泄露的伪标签（probe 等）
+reply = reply.replace(/<\/?probe>/gi, '').trim();
 // 清理换行
 reply = reply.replace(/\n+/g, ' ').replace(/\s+/g, ' ').trim();
                     
