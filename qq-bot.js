@@ -1,4 +1,4 @@
-// 🦔 小c 纯原生 QQ 网关 (V6.9 主动说话 + B站满血版)
+// 🦔 小c 纯原生 QQ 网关 (V7.0 主动说话 + B站满血版)
 const fs = require('fs');
 const path = require('path');
 const db = require('./db');
